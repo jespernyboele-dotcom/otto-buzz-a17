@@ -18,6 +18,25 @@ with a Firehose programmer. EDL lives in the boot ROM, so it is also the way bac
   tools are in `../../tooling/edl/r29e-reference/` (`root_reader_R29E_STRICT_READ_ONLY.py`, `root_writer_R29E_proven_reference.py`).
 - The official Magisk APK (ours: v30.7, SHA-256 `e0d32d21…`) from topjohnwu/Magisk releases.
 
+## Getting a Firehose programmer that matches your box
+This is usually the hard part. The programmer (`prog_firehose_*.elf` / `.mbn`; ours was `goco7.bin`) is Qualcomm-signed
+against the OEM key fused into **your** SoC. It is not published and we do not redistribute it, so you have to obtain one
+your box's Sahara will actually accept. In rough order of how likely a match is:
+1. **Pull it from a firmware package for the same box** — an official update, a QFIL/QPST flashable package, or an OTA for
+   the P3 Pro. These usually ship the programmer next to the images (look for `prog_firehose_*`, `xbl_*`). Cleanest match,
+   because it is signed for this exact OEM.
+2. **A package for a sibling device on the same SoC + OEM key.** The signing is per-OEM-per-SoC, not per-model, so a loader
+   from another Ottocast / same-ODM SM6225 device may be accepted. A generic SM6225 loader from an unrelated vendor usually
+   is not.
+3. **Firehose loader collections** (e.g. the `Loaders/` set bundled with bkerler/edl, or community SM6225 archives). Try
+   these last; most won't match the key.
+
+**Confirm a candidate without writing anything.** In EDL, load the candidate and read the GPT only:
+`edl printgpt --loader=CANDIDATE.bin` (or our `root_reader_R29E_STRICT_READ_ONLY.py`). If Sahara accepts it and you get the
+full partition table, it fits — stop testing and go to the backup step. If Sahara rejects it (auth/signature error, or it
+hangs after the hello), the key is wrong; try another. Reading can't brick the box; **never** run a writer with a loader you
+haven't confirmed this way first. A programmer's SHA-256 only tells you *which* file it is — it won't help you obtain one.
+
 ## Steps
 1. **Read-only first.** In EDL, load the programmer (Sahara), send Firehose `configure`, read the GPT. Find `init_boot_a/_b`
    and note the first/last LBA and size of the one for your **active** slot (ours: `init_boot_b`, 8 MiB).
